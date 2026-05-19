@@ -47,14 +47,36 @@ echo .env already exists. Keeping your existing configuration.
 :env_done
 
 REM ---- 4. Dependencies --------------------------------------------------
-if exist "node_modules" goto :deps_ok
+if not exist "node_modules" goto :install_deps
+if not exist "node_modules\.bin\prisma.cmd" goto :repair_deps
+goto :deps_ok
+:install_deps
 echo.
 echo Installing dependencies for the first time. This can take a few minutes...
-call npm install
+call npm install --include=dev
 if errorlevel 1 (
     echo.
     echo [ERROR] npm install failed.
     echo Check your internet connection and try running setup.bat again.
+    echo.
+    goto :fail
+)
+goto :deps_done
+:repair_deps
+echo.
+echo Dependencies are incomplete. Reinstalling missing packages...
+call npm install --include=dev
+if errorlevel 1 (
+    echo.
+    echo [ERROR] npm install failed.
+    echo Check your internet connection and try running setup.bat again.
+    echo.
+    goto :fail
+)
+if not exist "node_modules\.bin\prisma.cmd" (
+    echo.
+    echo [ERROR] Prisma was still not installed after npm install.
+    echo Try deleting node_modules and package-lock.json, then run setup.bat again.
     echo.
     goto :fail
 )
@@ -66,7 +88,7 @@ echo Dependencies already installed. Skipping npm install.
 REM ---- 5. Prisma client -------------------------------------------------
 echo.
 echo Generating database client...
-call npx --no-install prisma generate
+call "node_modules\.bin\prisma.cmd" generate
 if errorlevel 1 (
     echo.
     echo [ERROR] Failed to generate the Prisma client.
@@ -78,7 +100,7 @@ if errorlevel 1 (
 REM ---- 6. Database schema -----------------------------------------------
 echo.
 echo Applying database schema (creating the SQLite database if needed)...
-call npx --no-install prisma db push --skip-generate
+call "node_modules\.bin\prisma.cmd" db push --skip-generate
 if errorlevel 1 (
     echo.
     echo [ERROR] Failed to apply the database schema.
