@@ -38,7 +38,7 @@ export async function POST(_request: Request, context: Params) {
 
   revalidatePath("/teacher");
   revalidatePath("/teacher/lessons");
-  revalidatePath(`/teacher/lessons/${lessonId}/review`);
+  revalidatePath(`/teacher/lessons/${lessonId}/edit`);
 
   return NextResponse.json({ ok: true });
 }

@@ -1,5 +1,4 @@
 @echo off
-setlocal
 title Strategic Learning Platform - Setup
 
 cd /d "%~dp0"
@@ -34,33 +33,35 @@ if errorlevel 1 (
 )
 
 REM ---- 3. .env file -----------------------------------------------------
-if not exist ".env" (
-    echo Creating .env from .env.example with a freshly generated AUTH_SECRET...
-    call node scripts\bootstrap-env.mjs
-    if errorlevel 1 (
-        echo [ERROR] Failed to create .env file.
-        echo.
-        goto :fail
-    )
-) else (
-    echo .env already exists — keeping your existing configuration.
+if exist ".env" goto :env_ok
+echo Creating .env from .env.example with a freshly generated AUTH_SECRET...
+call node scripts\bootstrap-env.mjs
+if errorlevel 1 (
+    echo [ERROR] Failed to create .env file.
+    echo.
+    goto :fail
 )
+goto :env_done
+:env_ok
+echo .env already exists. Keeping your existing configuration.
+:env_done
 
 REM ---- 4. Dependencies --------------------------------------------------
-if not exist "node_modules" (
+if exist "node_modules" goto :deps_ok
+echo.
+echo Installing dependencies for the first time. This can take a few minutes...
+call npm install
+if errorlevel 1 (
     echo.
-    echo Installing dependencies for the first time. This can take a few minutes...
-    call npm install
-    if errorlevel 1 (
-        echo.
-        echo [ERROR] npm install failed.
-        echo Check your internet connection and try running setup.bat again.
-        echo.
-        goto :fail
-    )
-) else (
-    echo Dependencies already installed — skipping npm install.
+    echo [ERROR] npm install failed.
+    echo Check your internet connection and try running setup.bat again.
+    echo.
+    goto :fail
 )
+goto :deps_done
+:deps_ok
+echo Dependencies already installed. Skipping npm install.
+:deps_done
 
 REM ---- 5. Prisma client -------------------------------------------------
 echo.
@@ -74,7 +75,7 @@ if errorlevel 1 (
     goto :fail
 )
 
-REM ---- 6. Database schema ----------------------------------------------
+REM ---- 6. Database schema -----------------------------------------------
 echo.
 echo Applying database schema (creating the SQLite database if needed)...
 call npx --no-install prisma db push --skip-generate
@@ -93,10 +94,8 @@ echo =================================================================
 echo.
 
 if "%NOPAUSE%"=="0" pause
-endlocal
 exit /b 0
 
 :fail
 if "%NOPAUSE%"=="0" pause
-endlocal
 exit /b 1

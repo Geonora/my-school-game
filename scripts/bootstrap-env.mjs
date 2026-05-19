@@ -15,7 +15,7 @@ const envPath = path.join(projectRoot, ".env");
 const examplePath = path.join(projectRoot, ".env.example");
 
 if (fs.existsSync(envPath)) {
-  console.log(".env already exists — leaving it untouched.");
+  console.log(".env already exists - leaving it untouched.");
   process.exit(0);
 }
 

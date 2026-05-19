@@ -7,33 +7,35 @@ echo.
 echo === Strategic Learning Platform =================================
 echo  Starting dev server on http://localhost:3016
 echo  Leave this window open while you use the app.
-echo  Press Ctrl+C (or close this window) to stop the server.
+echo  Press Ctrl+C or close this window to stop the server.
 echo =================================================================
 echo.
 
-REM Run the bootstrap setup first. It is idempotent — fast on subsequent
+REM Run the bootstrap setup first. It is idempotent: fast on subsequent
 REM launches, and does the heavy lifting (Node check, npm install, .env,
-REM Prisma client, database schema) on a fresh machine.
-call "%~dp0setup.bat" nopause
-if errorlevel 1 (
-    echo.
-    echo [ERROR] Setup failed. See the messages above for details.
-    echo.
-    pause
-    exit /b 1
-)
+REM Prisma client, database schema) on a fresh machine. A copy of its
+REM output is written to setup-log.txt so it can be inspected after the fact.
+call "%~dp0setup.bat" nopause > "%~dp0setup-log.txt" 2>&1
+set "SETUP_RC=%ERRORLEVEL%"
+type "%~dp0setup-log.txt"
+if not "%SETUP_RC%"=="0" goto :setup_failed
 
-REM Free port 3016 if a previous server is still running.
-for /f "tokens=5" %%P in ('netstat -ano ^| findstr ":3016 " ^| findstr "LISTENING"') do (
-    echo Stopping stale server on port 3016 (PID %%P)...
-    taskkill /PID %%P /F >nul 2>&1
-)
+REM Free port 3016 if a previous server is still running. Implemented via
+REM PowerShell to avoid cmd's brittle parsing of nested parentheses inside
+REM "for /f ... do ( ... )" blocks.
+echo Checking for stale servers on port 3016...
+powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-NetTCPConnection -LocalPort 3016 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ('Stopping stale server PID ' + $_.OwningProcess); Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }"
 
-REM Open the browser after a short delay (in parallel with the server).
-start "" /B powershell -NoProfile -WindowStyle Hidden -Command "Start-Sleep -Seconds 10; Start-Process 'http://localhost:3016'"
+REM Launch a background watcher that polls the port and opens the browser
+REM as soon as the dev server starts accepting connections. The logic lives
+REM in a dedicated .ps1 file so we don't have to fight cmd/PowerShell
+REM quoting in this batch script.
+start "" /B powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "%~dp0scripts\open-browser-when-ready.ps1"
 
 echo.
 echo Launching Next.js dev server...
+echo First-time compilation can take up to a minute. Please be patient.
+echo The browser will open automatically once the server is ready.
 echo.
 
 REM Run the dev server in the foreground so logs are visible.
@@ -44,4 +46,20 @@ echo =================================================================
 echo  Dev server stopped.
 echo  Press any key to close this window.
 echo =================================================================
-pause
+REM Read from CON directly so an inherited closed stdin from npm/node
+REM can't make pause exit immediately. If pause still fails for any reason,
+REM the long timeout below holds the window open so the user can read it.
+pause < CON 2>nul
+if errorlevel 1 timeout /t 600 >nul
+exit /b 0
+
+:setup_failed
+echo.
+echo =================================================================
+echo  [ERROR] Setup failed with exit code %SETUP_RC%.
+echo  See the output above, or open setup-log.txt for the full log.
+echo =================================================================
+echo.
+pause < CON 2>nul
+if errorlevel 1 timeout /t 600
+exit /b 1

@@ -8,10 +8,10 @@ import {
 } from "@/lib/teacher-group-access";
 import { getSessionFromCookies } from "@/lib/session";
 import {
-  LessonGeneratorForm,
+  LessonsHome,
   type LessonGroupOption,
-  type RecentLessonRow,
-} from "./LessonGeneratorForm";
+  type LessonListRow,
+} from "./LessonsHome";
 
 export default async function TeacherLessonsPage() {
   const session = await getSessionFromCookies();
@@ -30,7 +30,7 @@ export default async function TeacherLessonsPage() {
   const rawLessons = await prisma.lesson.findMany({
     where: lessonGroupAccessFilter(session.sub),
     orderBy: { createdAt: "desc" },
-    take: 50,
+    take: 100,
     select: {
       id: true,
       groupId: true,
@@ -43,13 +43,13 @@ export default async function TeacherLessonsPage() {
     },
   });
 
-  const recentLessons: RecentLessonRow[] = rawLessons.map((L) => ({
+  const lessons: LessonListRow[] = rawLessons.map((L) => ({
     id: L.id,
     groupId: L.groupId,
-    gradeLevel: L.gradeLevel,
-    rundownPreview: L.rundown.slice(0, 160) + (L.rundown.length > 160 ? "…" : ""),
-    createdAt: L.createdAt.toISOString(),
     groupName: L.group.name,
+    gradeLevel: L.gradeLevel,
+    title: L.rundown,
+    createdAt: L.createdAt.toISOString(),
     questionCount: L.questions.length,
     published: L.published,
   }));
@@ -59,33 +59,28 @@ export default async function TeacherLessonsPage() {
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border)] pb-8">
         <div>
           <p className="text-sm font-medium uppercase tracking-wide text-[var(--accent)]">
-            Faculty · Lessons
+            Faculty - Lessons
           </p>
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight">
-            Lesson question builder
-          </h1>
+          <h1 className="mt-1 text-3xl font-semibold tracking-tight">Lessons</h1>
           <p className="mt-2 max-w-2xl text-muted">
-            Turn your lesson notes into multiple-choice questions for one section. You
-            always review and edit drafts before anything is shared with students.
+            Build Kahoot-style lessons one question at a time. Pick a section and grade,
+            then add multiple-choice questions with four colored answer tiles.
           </p>
-          <ol className="mt-4 max-w-2xl list-decimal space-y-1.5 pl-5 text-sm text-muted">
-            <li>Choose the section and grade level for this lesson.</li>
-            <li>Paste objectives, vocabulary, and key points into the rundown box.</li>
-            <li>Generate a draft, then edit questions on the review screen.</li>
-            <li>Publish when ready—only then is the lesson available to that section.</li>
-          </ol>
         </div>
         <SignOutButton />
       </header>
 
-      <LessonGeneratorForm groups={groupOptions} recentLessons={recentLessons} />
+      <LessonsHome groups={groupOptions} lessons={lessons} />
 
       <footer className="border-t border-[var(--border)] pt-6 text-sm text-muted">
         <Link href="/teacher" className="font-medium text-[var(--accent)] hover:underline">
-          ← Faculty workspace
+          &larr; Faculty workspace
         </Link>
-        {" · "}
-        <Link href="/account/password" className="font-medium text-[var(--accent)] hover:underline">
+        {" - "}
+        <Link
+          href="/account/password"
+          className="font-medium text-[var(--accent)] hover:underline"
+        >
           Account security
         </Link>
       </footer>

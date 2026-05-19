@@ -83,7 +83,7 @@ export default async function TeacherHomePage() {
               href="/teacher/lessons"
               className="inline-flex min-h-12 items-center justify-center rounded-xl border-2 border-[var(--accent)] bg-[var(--accent)]/15 px-6 py-3 text-base font-semibold text-[var(--text)] shadow-sm transition hover:bg-[var(--accent)]/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg)]"
             >
-              Lesson question generator
+              Build lessons
             </Link>
             <Link
               href="/teacher/insights"

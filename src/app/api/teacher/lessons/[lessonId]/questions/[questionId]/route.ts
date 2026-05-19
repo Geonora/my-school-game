@@ -8,6 +8,9 @@ type Params = {
   params: Promise<{ lessonId: string; questionId: string }>;
 };
 
+const MAX_PROMPT_LEN = 500;
+const MAX_CHOICE_LEN = 200;
+
 export async function PATCH(request: Request, context: Params) {
   const session = await getSessionFromCookies();
   if (!session || session.role !== "TEACHER") {
@@ -43,11 +46,9 @@ export async function PATCH(request: Request, context: Params) {
   }
 
   const { prompt, choices, correctIndex } = body as Record<string, unknown>;
-  if (typeof prompt !== "string" || prompt.trim().length < 5) {
-    return NextResponse.json(
-      { error: "Question text must be at least 5 characters." },
-      { status: 400 },
-    );
+
+  if (typeof prompt !== "string") {
+    return NextResponse.json({ error: "Question text is required." }, { status: 400 });
   }
   if (!Array.isArray(choices) || choices.length !== 4) {
     return NextResponse.json(
@@ -55,28 +56,26 @@ export async function PATCH(request: Request, context: Params) {
       { status: 400 },
     );
   }
-  const four = choices.map((c) => String(c).trim()) as [
-    string,
-    string,
-    string,
-    string,
-  ];
-  if (four.some((c) => !c)) {
-    return NextResponse.json({ error: "All choices must be non-empty." }, { status: 400 });
-  }
+  const four = choices.map((c) =>
+    typeof c === "string" ? c.slice(0, MAX_CHOICE_LEN) : "",
+  ) as [string, string, string, string];
+
   if (
     typeof correctIndex !== "number" ||
     !Number.isInteger(correctIndex) ||
     correctIndex < 0 ||
     correctIndex > 3
   ) {
-    return NextResponse.json({ error: "Correct answer index must be 0–3." }, { status: 400 });
+    return NextResponse.json(
+      { error: "Correct answer index must be 0-3." },
+      { status: 400 },
+    );
   }
 
   const updated = await prisma.lessonQuestion.update({
     where: { id: questionId },
     data: {
-      prompt: prompt.trim(),
+      prompt: prompt.slice(0, MAX_PROMPT_LEN),
       choiceA: four[0],
       choiceB: four[1],
       choiceC: four[2],
@@ -85,11 +84,12 @@ export async function PATCH(request: Request, context: Params) {
     },
   });
 
-  revalidatePath(`/teacher/lessons/${lessonId}/review`);
+  revalidatePath(`/teacher/lessons/${lessonId}/edit`);
 
   return NextResponse.json({
     question: {
       id: updated.id,
+      orderIndex: updated.orderIndex,
       prompt: updated.prompt,
       choices: [updated.choiceA, updated.choiceB, updated.choiceC, updated.choiceD],
       correctIndex: updated.correctIndex,
@@ -120,9 +120,24 @@ export async function DELETE(_request: Request, context: Params) {
     return NextResponse.json({ error: "Question not found." }, { status: 404 });
   }
 
-  await prisma.lessonQuestion.delete({ where: { id: questionId } });
+  await prisma.$transaction(async (tx) => {
+    await tx.lessonQuestion.delete({ where: { id: questionId } });
+    const remaining = await tx.lessonQuestion.findMany({
+      where: { lessonId },
+      orderBy: { orderIndex: "asc" },
+      select: { id: true },
+    });
+    await Promise.all(
+      remaining.map((q, i) =>
+        tx.lessonQuestion.update({
+          where: { id: q.id },
+          data: { orderIndex: i },
+        }),
+      ),
+    );
+  });
 
-  revalidatePath(`/teacher/lessons/${lessonId}/review`);
+  revalidatePath(`/teacher/lessons/${lessonId}/edit`);
   revalidatePath("/teacher/lessons");
 
   return NextResponse.json({ ok: true });

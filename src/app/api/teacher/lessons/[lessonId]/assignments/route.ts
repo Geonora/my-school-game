@@ -55,6 +55,20 @@ export async function POST(req: Request, { params }: Params) {
     );
   }
 
+  const incomplete = lesson.questions.find((q) => {
+    const choices = [q.choiceA, q.choiceB, q.choiceC, q.choiceD];
+    return q.prompt.trim().length < 1 || choices.some((c) => c.trim().length < 1);
+  });
+  if (incomplete) {
+    return NextResponse.json(
+      {
+        error:
+          "Every question needs a prompt and all four answer choices before publishing.",
+      },
+      { status: 400 },
+    );
+  }
+
   let body: { mode?: string; studentIds?: string[] };
   try {
     body = await req.json();
@@ -126,7 +140,7 @@ export async function POST(req: Request, { params }: Params) {
 
   revalidatePath("/teacher");
   revalidatePath("/teacher/lessons");
-  revalidatePath(`/teacher/lessons/${lessonId}/review`);
+  revalidatePath(`/teacher/lessons/${lessonId}/edit`);
   revalidatePath("/student");
 
   const message =
