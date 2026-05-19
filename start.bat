@@ -1,14 +1,23 @@
 @echo off
-title Strategic Learning Platform - Dev Server
+title KEEP THIS WINDOW OPEN - Strategic Learning Platform Server
 
 cd /d "%~dp0"
 
 echo.
-echo === Strategic Learning Platform =================================
-echo  Starting dev server on http://localhost:3016
-echo  Leave this window open while you use the app.
-echo  Press Ctrl+C or close this window to stop the server.
-echo =================================================================
+echo #################################################################
+echo #                                                               #
+echo #   !!!  DO NOT CLOSE THIS WINDOW WHILE USING THE APP  !!!      #
+echo #                                                               #
+echo #   This black window IS the server. If you close it, the       #
+echo #   website stops working and you will get a "connection        #
+echo #   reset" error in your browser.                               #
+echo #                                                               #
+echo #   When you are done using the app, click this window and      #
+echo #   press Ctrl+C, or just close it then.                        #
+echo #                                                               #
+echo #################################################################
+echo.
+echo Strategic Learning Platform - http://localhost:3016
 echo.
 
 REM Run the bootstrap setup first. It is idempotent: fast on subsequent
@@ -33,9 +42,11 @@ REM quoting in this batch script.
 start "" /B powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "%~dp0scripts\open-browser-when-ready.ps1"
 
 echo.
-echo Launching Next.js dev server...
+echo Launching the website server...
 echo First-time compilation can take up to a minute. Please be patient.
 echo The browser will open automatically once the server is ready.
+echo.
+echo ^>^>^> Remember: leave THIS window open while you use the app. ^<^<^<
 echo.
 
 REM Run the dev server in the foreground so logs are visible.
